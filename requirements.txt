@@ -1,0 +1,8 @@
+requests>=2.31.0
+python-dotenv>=1.0.0
+
+# quicksell.store only. It's behind Cloudflare, which rejects requests'
+# TLS fingerprint (HTTP 403) but accepts curl_cffi's browser impersonation
+# -- see sources/quicksell.py. Optional: without it that one source is
+# skipped with a warning and everything else runs normally.
+curl_cffi>=0.7.0

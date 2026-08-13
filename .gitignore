@@ -1,0 +1,7 @@
+.env
+__pycache__/
+*.pyc
+data/
+result.log
+script.pid
+data/conditional_orders_to_review.txt
