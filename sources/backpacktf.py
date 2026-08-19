@@ -94,6 +94,16 @@ class BackpackTF:
             time.sleep(wait)
         self._last_request_at = time.monotonic()
 
+    def throttle(self):
+        """Spend this client's next request slot without making a request.
+
+        For callers that hit api.backpack.tf directly rather than through
+        this class -- research.py's price-history fetch is the one -- since
+        the 6/60s limit is per key, not per endpoint. One variant researched
+        costs a snapshot *and* a history call, so a family sweep that only
+        paced the snapshots would still 429."""
+        self._throttle()
+
     def get_listings_snapshot(self, item_name: str, appid: int = 440) -> dict:
         self._throttle()
         params = {"sku": item_name, "appid": appid}

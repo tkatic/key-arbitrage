@@ -64,6 +64,10 @@ class PriceCandidate:
     price_currency: str
     last_update: int
     craftable: bool = True
+    # backpack.tf's own priceindex for this entry -- the particle id for
+    # Unusuals, "0" otherwise. Kept because the price-history API keys on it
+    # (see research.py); nothing in the scan loop uses it.
+    priceindex: str = "0"
 
 
 class BackpackPrices:
@@ -184,6 +188,7 @@ class BackpackPrices:
                                 price_currency=entry.get("currency", ""),
                                 last_update=int(entry.get("last_update", 0) or 0),
                                 craftable=craftable,
+                                priceindex=str(priceindex_str),
                             )
                         )
 

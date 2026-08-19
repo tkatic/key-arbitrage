@@ -33,3 +33,21 @@ QUALITY_ID_TO_PREFIX = {
     13: "Haunted",
     14: "Collector's",
 }
+
+
+# Full display names, including the ones that carry no sku prefix. The
+# price-history API takes a quality by name rather than by id, and it needs
+# "Unique" spelled out where a sku would use nothing at all.
+QUALITY_ID_TO_NAME = {
+    0: "Normal",
+    1: "Genuine",
+    3: "Vintage",
+    5: "Unusual",
+    6: "Unique",
+    7: "Community",
+    8: "Valve",
+    9: "Self-Made",
+    11: "Strange",
+    13: "Haunted",
+    14: "Collector's",
+}

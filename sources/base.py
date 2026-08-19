@@ -7,7 +7,7 @@ The analyzer only depends on this interface, not on any specific site.
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Optional
+from typing import List, Optional
 
 
 @dataclass
@@ -60,6 +60,21 @@ class SellPriceSource(ABC):
         falls back to an ordinary get_sell_price() lookup for the key, which
         is right for sources that stock keys as normal items."""
         return None
+
+    def stocked_names(self) -> List[str]:
+        """Every item name this source can currently quote, or [] if it can't
+        enumerate its stock.
+
+        Lookup is not enough for research's family sweep, which has to
+        *discover* names rather than check one: backpack.tf's community
+        schema prices no Unusual weapons at all, so the only evidence that
+        "Isotope Bomber Soul Scattergun (Field-Tested)" exists as a distinct,
+        differently-priced thing is that a store has one sitting in stock.
+
+        Implementations must answer from whatever is already cached and must
+        never trigger a refresh -- the caller is a person waiting at a
+        prompt, and quicksell's rebuild alone takes about nine minutes."""
+        return []
 
     @abstractmethod
     def get_sell_price(self, item_name: str, may_wait: bool = False) -> Optional[SellQuote]:

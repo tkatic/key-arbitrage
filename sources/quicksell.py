@@ -379,6 +379,13 @@ class QuicksellStore(SellPriceSource):
     def get_cached_price_count(self) -> int:
         return len(self._get_index())
 
+    def stocked_names(self) -> list:
+        """Every name in the cached inventory index -- see
+        SellPriceSource.stocked_names. Bounded by the price band the index
+        was built with (WATCH_MIN/MAX_PRICE_KEYS), so anything above your
+        budget was never walked and won't appear here."""
+        return sorted(self._get_index().keys())
+
     def get_sell_price(self, item_name: str, may_wait: bool = False) -> Optional[SellQuote]:
         entry = self._get_index(may_wait=may_wait).get(item_name)
         if not entry:

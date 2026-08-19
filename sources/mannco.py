@@ -526,6 +526,14 @@ class MannCoStore(SellPriceSource):
         indexed once per effect, and most items also carry a "The" alias."""
         return len(self._get_prices())
 
+    def stocked_names(self) -> list:
+        """Every backpack.tf-style name in the cached price list -- see
+        SellPriceSource.stocked_names. Note this includes the "The <item>"
+        aliases build_index() adds, so a caller enumerating variants will see
+        both spellings of some items and should dedupe on price/url if that
+        matters."""
+        return sorted(self._get_prices().keys())
+
     def _checkout_price(self, listed_usd: float) -> float:
         """What a listed price actually costs at checkout.
 

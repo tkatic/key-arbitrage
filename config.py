@@ -67,6 +67,12 @@ class Config:
     key_trade_fee_percent: float
     key_cash_fee_percent: float
 
+    # research.py only -- see steam_market.py for why Steam is deliberately
+    # not wired into the scanner. STN is not implemented yet; the key is read
+    # so the value is in place the moment the integration lands.
+    steam_market_enabled: bool
+    stn_api_key: str
+
     @property
     def key_price_usd(self) -> float:
         return self.key_price_ref * self.ref_price_usd
@@ -117,6 +123,8 @@ def load_config() -> Config:
         mannco_fee_flat_usd=float(os.getenv("MANNCO_FEE_FLAT_USD", "0") or "0"),
         key_trade_fee_percent=float(os.getenv("KEY_TRADE_FEE_PERCENT", "0") or "0"),
         key_cash_fee_percent=float(os.getenv("KEY_CASH_FEE_PERCENT", "0") or "0"),
+        steam_market_enabled=_as_bool(os.getenv("STEAM_MARKET_ENABLED", "true")),
+        stn_api_key=os.getenv("STN_API_KEY", ""),
     )
 
 

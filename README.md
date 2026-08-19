@@ -725,6 +725,151 @@ quicksell quotes in metal, not dollars, so `SellQuote` grew a `price_keys`
 field that the analyzer prefers when present -- a metal-denominated price
 never round-trips through a USD figure nobody quoted.
 
+## Researching an item, or a whole family of them (research.py)
+
+The scanner asks "can I flip this right now". `research.py` asks the slower
+question: for an item I'm interested in, what has it been worth over time,
+and is today's asking price a good entry?
+
+```
+python research.py "Scorching Flames Patriot Peak"
+python research.py "Isotope Scattergun"
+python research.py "Patriot Peak" --effects     # every priced effect, cheapest first
+```
+
+### Family mode: "research all the Isotope Scatterguns"
+
+One item name is really dozens of separately-priced things once war paints,
+wears, killstreak tiers and craftability are counted. `--survey` and `--all`
+research the whole set instead of one name:
+
+```
+python research.py "Isotope Scattergun" --survey                 # instant, cached prices
+python research.py "Isotope Scattergun" --all --max-keys 60      # in depth, within budget
+python research.py Scattergun --all --include Isotope --exclude "Battle Scarred"
+python research.py Isotope --paints --include "Factory New,Minimal Wear" --max-keys 200
+```
+
+Passing any filter without `--survey`/`--all` implies `--survey` and says so —
+filters describe a set, and on the single-item path they'd otherwise be
+silently ignored, which looks like a broken filter rather than a missing mode.
+
+| flag | what it does |
+| --- | --- |
+| `--survey` | Every variant, no waiting: cached store prices only, no classifieds, no history. Use it to see the field. |
+| `--all` | Deep pass on the shortlist -- live buy orders, cross-market asks, full price history, per variant. |
+| `--include TEXT` / `--exclude TEXT` | Substring filters on the name: a wear, a paint, `Non-Craftable`, a killstreak tier. Repeatable flags are ANDed; commas inside one flag are ORed, so `--include "Factory New,Minimal Wear"` means either wear. |
+| `--max-keys` / `--min-keys` | Bound the sweep by cached ask price -- the usual way to keep it inside a budget. |
+| `--max-variants N` | Cap on how many get the deep pass (default 12). Cheapest first, so the cut lands on the ones you wouldn't buy. |
+| `--paints` | Only **unapplied** War Paints, not weapons wearing one. Shorthand for `--include "War Paint"` minus the case and key; invert with `--exclude "War Paint"`. |
+| `--no-steam` | Skip Steam lookups (15s each, and meaningless for Unusuals). |
+| `--no-record` | Don't append this run's prices to `data/research/price_log.csv` (see below). |
+| `--out PATH` | Report copy location; defaults to `data/research/<item>.txt`. Every run writes one. |
+
+Variant names are discovered from **three catalogs at once** -- backpack.tf's
+price schema plus whatever mannco.store and quicksell.store actually have in
+stock. The schema alone finds nothing here, since it prices no Unusual weapons
+(below); the only record that "Isotope Bomber Soul Scattergun (Field-Tested)"
+exists as a distinct, differently-priced thing is that a store has one.
+
+A live sweep of `Isotope Scattergun` found 115 names, 60 distinct variants
+after merging the `The` spellings the two markets disagree about, 26 of them
+under 60 keys. The deep pass ends in a ranked table:
+
+```
+  variant                                        ask from      best bid  spread  vs.hist  last move
+  Green Confetti Team Captain                 119.89 mannco       95.00  -24.89      83%  2025-04-28
+  Steaming Team Captain                       131.86 mannco      135.00   +3.14     100%  2025-07-10
+  Purple Confetti Team Captain                137.83 mannco      115.00  -22.83     100%  2026-04-07
+```
+
+`vs.hist` is where today's cheapest ask sits in that variant's *own* price
+history (0% = cheaper than every point ever recorded); `last move` is when
+backpack.tf last changed its suggested value, so an old date flags a weak
+reference rather than a firm one. Rows whose live buy order exceeds the
+cheapest ask are highlighted.
+
+### War paints have no price history anywhere, so the tool records its own
+
+Checked against the raw `/IGetPrices/v4` feed, not inferred: **29 entries
+contain "War Paint" and all 29 are cases and keys.** No skinned weapon appears
+at any quality — not the Unusual version, not the Decorated base. Since
+`/IGetPriceHistory/v1` keys on that same schema, there is no history to fetch
+for an Isotope war paint and never has been; `--all` on one correctly reports
+"none" rather than inventing a comparison.
+
+So every run appends what it saw to `data/research/price_log.csv`
+(timestamp, item, ask, source, bid, suggested value), and later runs show a
+`first seen` column — the oldest ask recorded for that variant and how it has
+moved since. It starts empty and is worth something a week later. This is the
+only retrospective series that exists for these items; `--no-record` opts out.
+
+A survey of `Isotope` filtered to Factory New and Minimal Wear returned 323
+variants for sale, from 24.21 keys up, all 323 logged.
+
+Two things that bit during development and are now handled:
+
+- **Query words match at word starts, not anywhere.** A plain substring test
+  for `Team Captain` matched "S-**team**-ing Mean Captain", and duly reported
+  it as a Team Captain variant.
+- **`BPTF_REQUEST_DELAY_SECONDS=10.5` is exactly at the 6/60s limit, not under
+  it** -- and the price-schema fetch isn't paced by the classifieds client, so
+  a sweep starts one request over budget. Family mode paces at 12s and retries
+  a 429 once after waiting out the window. A single-item run keeps the
+  configured pace.
+
+It combines backpack.tf's price history (`/IGetPriceHistory/v1`), its current
+suggested value, live classifieds (best buy order and cheapest sell listing,
+conditional orders excluded and counted), every configured cross-market ask
+with fees included, and Steam Market where that means anything. Real output:
+
+```
+backpack.tf value  : 775.00 keys
+highest buy order  : 605.00 keys
+mannco.store       : 1016.88 keys (fees included)
+  in keys: low 160.00  median 405.00  high 1300.00  latest 775.00
+  today's cheapest ask (1016.88 keys) sits at the 86th percentile of that
+  history -- cheaper than 14% of recorded points
+```
+
+Three things worth knowing:
+
+- **backpack.tf prices no Unusual weapons at all.** Checked across the whole
+  feed: the four weapon effects (Hot, Isotope, Cool, Energy Orb) appear on
+  zero items, and Scattergun carries only Unique and Strange entries. So
+  "Isotope Scattergun" has no suggested value and no history -- it's
+  researched from live listings instead, and says so rather than claiming the
+  item doesn't exist.
+- **Near-miss names are called out.** "Scorching Flames Patriot's Peak" finds
+  nothing because the hat is "Patriot Peak", no apostrophe. Rather than
+  silently researching a non-existent item, close matches are suggested.
+- **Nothing rebuilds a price list mid-query.** quicksell's full walk takes
+  about nine minutes; research uses whatever the last scan cached, so a stale
+  list costs one line of the report rather than a nine-minute stall.
+
+Old history points are quoted in USD and newer ones in keys. Only the
+keys-denominated points drive the percentile -- this project keeps no
+historical key/USD rate, and inventing one would fabricate the very trend
+being judged.
+
+## Steam Community Market
+
+Used by `research.py` only, deliberately never by the scanner, for two
+reasons both confirmed live:
+
+- **Unusual market names carry no effect.** Steam's `market_hash_name` for an
+  Unusual is just `Unusual <item>`. Searching TF2's market for "Isotope"
+  returns `total_count: 0`; searching "Unusual" returns 1,782 items named like
+  "Unusual Big Elfin Deal -- $16.10". That price is the cheapest listing of
+  *any* effect, which on a hat whose effects span two orders of magnitude
+  says nothing about the one you care about. Treating it as an acquisition
+  price would manufacture enormous fake profits.
+- **Steam funds aren't money.** A sale is charged 15% and pays out as
+  non-withdrawable wallet credit.
+
+For non-Unusual items the hash name is exact and the price is real, so it
+appears as a reference line. `STEAM_MARKET_ENABLED=false` turns it off.
+
 ## Craftable vs. Non-Craftable
 
 backpack.tf prices these separately and they are separate markets, so the
